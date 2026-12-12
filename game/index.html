@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haunted Library — gather the torn pages by candlelight</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: #120d18;
+    color: #f3ead8;
+    font-family: "Trebuchet MS", Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 16px;
+    background: #1d1426;
+    border-bottom: 3px solid #ffd23f;
+    flex: 0 0 auto;
+  }
+  .brand { min-width: 240px; }
+  .brand h1 { margin: 0; font-size: 22px; letter-spacing: 2px; color: #ffd23f; line-height: 1; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: #b8a8c8; letter-spacing: 0.5px; }
+  .hud { display: flex; gap: 10px; flex: 1; justify-content: center; flex-wrap: wrap; }
+  .stat {
+    background: #120d18;
+    border: 1px solid #4a3560;
+    border-radius: 10px;
+    padding: 4px 12px;
+    text-align: center;
+    min-width: 96px;
+  }
+  .stat .label { display: block; font-size: 10px; letter-spacing: 1.5px; color: #b8a8c8; }
+  .stat .value { display: block; font-size: 20px; font-weight: bold; color: #ffffff; line-height: 1.15; }
+  .stat.hot .value { color: #ffd23f; }
+  .stat.exit-stat .value { color: #7cfc9a; }
+  main { display: flex; gap: 10px; padding: 6px 16px; flex: 1 1 auto; min-height: 0; }
+  #stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    background: #0a0710;
+    border: 2px solid #4a3560;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  #maze-canvas { display: block; cursor: pointer; }
+  #pause-badge {
+    display: none;
+    position: absolute;
+    top: 10px; right: 12px;
+    background: #ffd23f; color: #120d18;
+    font-weight: bold; padding: 4px 12px; border-radius: 999px; font-size: 13px;
+  }
+  aside {
+    flex: 0 0 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .panel {
+    background: #1d1426;
+    border: 1px solid #4a3560;
+    border-radius: 12px;
+    padding: 6px 10px;
+  }
+  .panel h2 { margin: 0 0 3px; font-size: 12px; letter-spacing: 1.2px; color: #ffd23f; }
+  .panel p { margin: 2px 0; font-size: 12px; line-height: 1.35; color: #f3ead8; }
+  .panel .dim { color: #b8a8c8; font-size: 11px; }
+  #minimap-box { width: 168px; margin: 0 auto; }
+  #minimap-canvas { display: block; width: 100%; border-radius: 8px; border: 1px solid #4a3560; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  button {
+    font-family: inherit;
+    font-size: 12px; font-weight: bold;
+    padding: 7px 4px;
+    border-radius: 10px;
+    border: 2px solid #ffd23f;
+    background: #ffd23f; color: #120d18;
+    cursor: pointer;
+  }
+  button.secondary { background: #120d18; color: #f3ead8; border-color: #4a3560; }
+  button:hover { filter: brightness(1.08); }
+  .legend { font-size: 11px; line-height: 1.5; color: #f3ead8; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; margin-right: 5px; }
+  footer {
+    flex: 0 0 auto;
+    padding: 2px 16px 4px;
+    font-size: 11px;
+    color: #b8a8c8;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  footer b { color: #f3ead8; }
+  #overlay, #start-screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: rgba(18, 13, 24, 0.88);
+    z-index: 5;
+    padding: 24px;
+  }
+  #overlay h2, #start-screen h2 { margin: 0 0 10px; font-size: 38px; letter-spacing: 2px; color: #ffd23f; }
+  #overlay p, #start-screen p { margin: 6px 0; font-size: 17px; line-height: 1.5; max-width: 560px; }
+  #overlay button, #start-screen button { margin-top: 16px; padding: 12px 26px; font-size: 17px; }
+  #start-screen { position: fixed; }
+  #start-screen .candle { font-size: 52px; line-height: 1; }
+  kbd {
+    background: #120d18; border: 1px solid #4a3560; border-bottom-width: 3px;
+    border-radius: 6px; padding: 1px 7px; font-family: inherit; font-size: 12px;
+  }
+  @media (max-width: 900px) {
+    body { overflow: auto; height: auto; }
+    main { flex-direction: column; }
+    aside { flex-basis: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>🕯️ HAUNTED LIBRARY</h1>
+    <p>Gather the pages. Outwit the ghosts. Find the door.</p>
+  </div>
+  <div class="hud" aria-label="Run status">
+    <div class="stat"><span class="label">LEVEL</span><span class="value" id="hud-level">LEVEL 1 / 6</span></div>
+    <div class="stat hot"><span class="label">⏱ TIME</span><span class="value" id="hud-time">00:00</span></div>
+    <div class="stat"><span class="label">👣 MOVES</span><span class="value" id="hud-moves">0</span></div>
+    <div class="stat"><span class="label">📄 PAGES</span><span class="value" id="hud-pages">0/2</span></div>
+    <div class="stat"><span class="label">👻 HAUNTS</span><span class="value" id="hud-haunts">0</span></div>
+    <div class="stat exit-stat"><span class="label">🗺 MAP FOUND</span><span class="value" id="hud-map">0%</span></div>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="maze-canvas" width="840" height="560"></canvas>
+    <div id="pause-badge">PAUSED — press P</div>
+    <div id="overlay">
+      <h2 id="overlay-title">THE DOOR SWINGS OPEN!</h2>
+      <p id="overlay-body"></p>
+      <button id="overlay-button" type="button">NEXT STACK ROOM →</button>
+    </div>
+  </div>
+  <aside>
+    <div class="panel">
+      <h2>🗺 LIBRARY MAP — FILLS AS YOU EXPLORE</h2>
+      <div id="minimap-box"><canvas id="minimap-canvas" width="168" height="168"></canvas></div>
+      <p class="dim">Dark = unknown shelves. Walk to reveal them. The door glows once glimpsed.</p>
+    </div>
+    <div class="panel">
+      <h2>YOUR QUEST</h2>
+      <p id="level-note">Level 1: The quiet stacks.</p>
+      <p id="page-legend">Pages to find: 2 more torn pages before the door unseals.</p>
+      <p class="legend">
+        <span class="dot" style="background:#7cfc9a"></span>EXIT door — sealed until all pages are held<br>
+        <span class="dot" style="background:#fdf6e3"></span>Torn pages unseal the door<br>
+        <span class="dot" style="background:#e85d75"></span>Bookmarks are bonus keepsakes<br>
+        <span class="dot" style="background:#e8e4ff"></span>Ghosts send you back to the entrance (+5s)
+      </p>
+    </div>
+    <div class="buttons">
+      <button id="btn-new" type="button">🎲 NEW SHELVES</button>
+      <button id="btn-hint" type="button">💡 WHISPER (+5s)</button>
+      <button id="btn-restart" type="button">↺ RESTART</button>
+      <button id="btn-pause" type="button" class="secondary">⏸ PAUSE (P)</button>
+      <button id="btn-sound" type="button" class="secondary">SOUND: ON</button>
+      <button id="btn-start" type="button" class="secondary" style="display:none">START</button>
+    </div>
+  </aside>
+</main>
+<footer>
+  Move: <b><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></b> or <b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></b> · Click a square to walk there · <b><kbd>R</kbd></b> Restart · <b><kbd>H</kbd></b> Whisper hint · <b><kbd>P</kbd></b> Pause · <b><kbd>N</kbd></b> New shelves · 6 levels, bigger stacks, more pages, more ghosts, dimmer candle.
+</footer>
+<div id="start-screen">
+  <div class="candle">🕯️</div>
+  <h2>HAUNTED LIBRARY</h2>
+  <p>After closing time, the shelves rearrange themselves. Gather every torn page by candlelight, keep clear of the patrolling ghosts — a touch sends you back to the entrance — and reach the reading-room door.</p>
+  <p>Your map fills in only where you have walked. Your time and moves are counted from your first step.</p>
+  <button id="btn-start2" type="button">LIGHT THE CANDLE — PLAY</button>
+  <p class="dim" style="color:#b8a8c8">Arrows / WASD to move · click a square to walk there · R restart · H whisper · P pause</p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
